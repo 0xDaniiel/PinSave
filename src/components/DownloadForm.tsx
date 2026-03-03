@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { Download, Clipboard, Loader2, CheckCircle2, AlertCircle } from "lucide-react";
+import { supabase } from "@/integrations/supabase/client";
 
 type Status = "idle" | "loading" | "success" | "error";
 
@@ -22,7 +23,7 @@ const DownloadForm = () => {
     }
   };
 
-  const handleDownload = () => {
+  const handleDownload = async () => {
     if (!url.trim()) {
       setStatus("error");
       setErrorMsg("Please paste a Pinterest video link");
@@ -37,13 +38,35 @@ const DownloadForm = () => {
 
     setStatus("loading");
 
-    // Use a third-party downloader service
-    setTimeout(() => {
-      const encodedUrl = encodeURIComponent(url.trim());
-      window.open(`https://www.savepinit.com/download?url=${encodedUrl}`, "_blank");
+    try {
+      const response = await supabase.functions.invoke("download-pinterest", {
+        body: { url: url.trim() },
+      });
+
+      if (response.error) {
+        throw new Error(response.error.message || "Download failed");
+      }
+
+      // response.data is already a Blob when Content-Type is not JSON
+      const blob = response.data instanceof Blob
+        ? response.data
+        : new Blob([response.data], { type: "video/mp4" });
+
+      const downloadUrl = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = downloadUrl;
+      a.download = "pinterest-video.mp4";
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(downloadUrl);
+
       setStatus("success");
       setTimeout(() => setStatus("idle"), 3000);
-    }, 800);
+    } catch (err: any) {
+      setStatus("error");
+      setErrorMsg(err.message || "Failed to download video");
+    }
   };
 
   const handleKeyDown = (e: React.KeyboardEvent) => {
