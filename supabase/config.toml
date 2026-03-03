@@ -1,1 +1,4 @@
 project_id = "jrandodjtjenthxxcqmm"
+
+[functions.download-pinterest]
+verify_jwt = false
