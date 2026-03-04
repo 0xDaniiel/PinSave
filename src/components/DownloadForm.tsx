@@ -1,7 +1,6 @@
 import { useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { Download, Clipboard, Loader2, CheckCircle2, AlertCircle } from "lucide-react";
-import { supabase } from "@/integrations/supabase/client";
 
 type Status = "idle" | "loading" | "success" | "error";
 
@@ -39,19 +38,27 @@ const DownloadForm = () => {
     setStatus("loading");
 
     try {
-      const response = await supabase.functions.invoke("download-pinterest", {
-        body: { url: url.trim() },
-      });
+      const projectId = import.meta.env.VITE_SUPABASE_PROJECT_ID;
+      const anonKey = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY;
+      
+      const response = await fetch(
+        `https://${projectId}.supabase.co/functions/v1/download-pinterest`,
+        {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "apikey": anonKey,
+          },
+          body: JSON.stringify({ url: url.trim() }),
+        }
+      );
 
-      if (response.error) {
-        throw new Error(response.error.message || "Download failed");
+      if (!response.ok) {
+        const errorData = await response.json().catch(() => ({ error: "Download failed" }));
+        throw new Error(errorData.error || "Download failed");
       }
 
-      // response.data is already a Blob when Content-Type is not JSON
-      const blob = response.data instanceof Blob
-        ? response.data
-        : new Blob([response.data], { type: "video/mp4" });
-
+      const blob = await response.blob();
       const downloadUrl = URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = downloadUrl;
